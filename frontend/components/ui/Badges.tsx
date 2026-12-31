@@ -9,9 +9,9 @@ export function RiskBadge({ kategori }: { kategori: KategoriRisiko | null | unde
     );
   }
   const map = {
-    "high risk": { cls: "mg-high", icon: "bi-exclamation-triangle-fill", label: "High risk" },
-    "mid risk": { cls: "mg-mid", icon: "bi-exclamation-circle-fill", label: "Mid risk" },
-    "low risk": { cls: "mg-low", icon: "bi-check-circle-fill", label: "Low risk" },
+    "high risk": { cls: "mg-high", icon: "bi-exclamation-triangle-fill", label: "Berisiko" },
+    "mid risk": { cls: "mg-mid", icon: "bi-exclamation-circle-fill", label: "Data lama" },
+    "low risk": { cls: "mg-low", icon: "bi-check-circle-fill", label: "Normal" },
   } as const;
   const m = map[kategori];
   return (

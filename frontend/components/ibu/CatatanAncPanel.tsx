@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
 import { bff } from "@/lib/clientApi";
 import { FormError } from "../ui/FormBits";
@@ -58,6 +59,7 @@ function Lencana({ status }: { status: Status }) {
 
 export default function CatatanAncPanel({ idIbu, boleh }: { idIbu: number; boleh: boolean }) {
   const klien = useQueryClient();
+  const router = useRouter();
   const kunci = ["catatan-anc", idIbu];
   const data = useQuery({
     queryKey: kunci,
@@ -72,6 +74,7 @@ export default function CatatanAncPanel({ idIbu, boleh }: { idIbu: number; boleh
       bff<Ringkasan>(`/ibu-hamil/${idIbu}/${jalur}`, { method: "POST", body }),
     onSuccess: (hasil, { jalur }) => {
       klien.setQueryData(kunci, hasil);
+      router.refresh(); // perbarui label di kartu nama
       if (jalur === "catatan-anc") {
         setIsi({ tanggal: hariIni() });
         setBengkak(false);

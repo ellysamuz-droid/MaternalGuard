@@ -47,7 +47,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: SP
               </h2>
               <p className="text-muted-mg mb-0">
                 Catat pemeriksaan ibu hamil. Sistem menghitung kategori risiko otomatis. Bila{" "}
-                <strong>high risk</strong> dan ibu telah setuju, pesan kewaspadaan WhatsApp dikirim
+                <strong>berisiko</strong> dan ibu telah setuju, pesan kewaspadaan WhatsApp dikirim
                 langsung, lalu dilanjutkan jadwal pesan 2 kali per minggu. Kategori adalah
                 peringatan dini, bukan diagnosis.
               </p>

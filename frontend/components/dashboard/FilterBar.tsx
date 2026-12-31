@@ -35,9 +35,9 @@ export default function FilterBar({
         </label>
         <select id="risiko" name="risiko" className="form-select" defaultValue={risiko}>
           <option value="">Semua</option>
-          <option value="high risk">High risk</option>
-          <option value="mid risk">Mid risk</option>
-          <option value="low risk">Low risk</option>
+          <option value="high risk">Berisiko</option>
+          <option value="mid risk">Data lama</option>
+          <option value="low risk">Normal</option>
         </select>
       </div>
       <div className="col-6 col-md-3">

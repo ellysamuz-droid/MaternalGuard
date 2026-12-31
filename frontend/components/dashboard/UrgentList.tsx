@@ -15,7 +15,7 @@ export default function UrgentList({ ibu }: { ibu: IbuHamil[] }) {
       <div className="card-body">
         {urgent.length === 0 ? (
           <p className="text-muted-mg mb-0">
-            Tidak ada ibu hamil dengan kategori high risk saat ini.
+            Tidak ada ibu hamil yang berisiko saat ini.
           </p>
         ) : (
           <ul className="list-unstyled mb-0 d-grid gap-3">
