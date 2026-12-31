@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
-from .routers import auth, health, hasil_lab, ibu_hamil, notifikasi, pemeriksaan, webhook
+from .routers import auth, health, hasil_lab, ibu_hamil, notifikasi, pemeriksaan, webhook, anc
 from .services.scoring import get_scorer
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -37,7 +37,7 @@ def create_app() -> FastAPI:
         allow_methods=["GET", "POST", "PUT", "PATCH"],
         allow_headers=["Authorization", "Content-Type"],
     )
-    for r in (auth, ibu_hamil, pemeriksaan, hasil_lab, notifikasi, webhook, health):
+    for r in (auth, ibu_hamil, pemeriksaan, hasil_lab, notifikasi, webhook, health, anc):
         app.include_router(r.router, prefix="/api/v1")
 
     @app.get("/", include_in_schema=False)

@@ -23,7 +23,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
-from sqlalchemy import CheckConstraint
+from sqlalchemy import JSON, CheckConstraint
 
 TZ_DT = DateTime(timezone=True)
 
@@ -196,3 +196,24 @@ class RiwayatNotifikasi(Base):
     __table_args__ = (
         CheckConstraint("id_jadwal IS NOT NULL OR id_ibu IS NOT NULL", name="ck_riwayat_punya_tautan"),
     )
+
+
+class _BarisAnc:
+    """Isian form disimpan di kolom data (JSON) supaya kolom buku KIA mudah ditambah."""
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    id_ibu: Mapped[int] = mapped_column(ForeignKey("ibu_hamil.id_ibu"), index=True)
+    tanggal: Mapped[date] = mapped_column()
+    usia_minggu: Mapped[int] = mapped_column()
+    data: Mapped[dict] = mapped_column(JSON)
+    dibuat: Mapped[datetime] = mapped_column(TZ_DT, server_default=func.now())
+
+
+class CatatanAnc(_BarisAnc, Base):
+    __tablename__ = "catatan_anc"
+
+
+class TesUrine(_BarisAnc, Base):
+    __tablename__ = "tes_urine"
+
+
