@@ -18,6 +18,7 @@ from .db import session_factory
 from .models import Bidan, IbuHamil, JadwalPesan, RiwayatNotifikasi
 from .services import jadwal as svc_jadwal
 from .services import notifikasi as svc_notif
+from .services.wa_anc import kirim_anc
 from .whatsapp import WhatsAppProvider, get_provider
 
 log = logging.getLogger("maternalguard.worker")
@@ -94,7 +95,8 @@ def pulihkan_tertunda(sf=None, provider: WhatsAppProvider | None = None, now: da
 
 def _job():
     try:
-        jalankan_jadwal()
+        kirim_anc()
+        pulihkan_tertunda()
     except Exception:  # noqa: BLE001
         log.exception("Worker gagal memproses jadwal")
 

@@ -76,7 +76,7 @@ def daftar_template(db: Session = Depends(get_db), bidan: Bidan = Depends(get_cu
     """Isi awal untuk pesan kustom. Baris penutup dibuang karena ditambahkan otomatis saat kirim."""
     q = (
         select(TemplatePesan)
-        .where(TemplatePesan.jenis_pesan != svc_notif.JENIS_KUSTOM)
+        .where(TemplatePesan.kategori_risiko != "kustom")
         .order_by(TemplatePesan.id_template)
     )
     return [
