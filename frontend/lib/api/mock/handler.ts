@@ -8,7 +8,15 @@ import type {
   Pemeriksaan,
   RiwayatNotifikasi,
 } from "../types";
-import { db, hitungKirimBerikutnya, isiPesan, JENIS_KELUHAN, nextId, TEMPLATES } from "./db";
+import {
+  db,
+  hitungKirimBerikutnya,
+  isiPesan,
+  JENIS_KELUHAN,
+  nextId,
+  PENUTUP,
+  TEMPLATES,
+} from "./db";
 
 // ---------------------------------------------------------------------------
 // Backend tiruan: meniru kontrak endpoint Bagian 9 dokumen (/api/v1) agar
@@ -30,6 +38,23 @@ const bodyErr = (field: string, msg: string): MockResponse =>
 
 const BATAS_LOGIN = 5;
 const JENDELA_LOGIN_MS = 5 * 60_000;
+
+// Pesan kustom (bidan menulis, kirim manual satu kali). Aturan meniru backend:
+// tanpa diagnosis atau hasil pemeriksaan, kalimat penutup otomatis, jeda antar pesan per ibu.
+// Backend nyata memakai jeda 60 menit; di mode mock bawaannya 1 menit supaya demo tidak tertahan
+// (ubah lewat MOCK_KUSTOM_COOLDOWN_MENIT).
+const MAKS_KUSTOM = 500;
+const ID_TEMPLATE_KUSTOM = 99;
+const KATA_TERLARANG = [
+  "preeklamsia",
+  "preeklampsia",
+  "pre-eklamsia",
+  "eklamsia",
+  "eklampsia",
+  "high risk",
+  "diagnosis",
+];
+const RE_TEKANAN = /\b(?:[12]\d{2}|[89]\d)\s*\/\s*\d{2,3}\b/; // tekanan darah seperti 140/90
 
 function buatToken(idBidan: number, nama: string): string {
   const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
@@ -62,10 +87,23 @@ function majukanStatus() {
   }
 }
 
-const strip = <T extends { dibuat_ms?: number }>(n: T) => {
-  const { dibuat_ms: _d, ...rest } = n;
+const strip = <T extends { dibuat_ms?: number; id_ibu?: number }>(n: T) => {
+  const { dibuat_ms: _d, id_ibu: _i, ...rest } = n;
   return rest;
 };
+
+const tanpaPenutup = (teks: string) => {
+  const t = teks.trim();
+  const penutup = PENUTUP.trim();
+  return t.endsWith(penutup) ? t.slice(0, -penutup.length).trimEnd() : t;
+};
+
+function alasanTidakBisaKirim(ibu: IbuHamil): string | null {
+  if (!ibu.persetujuan_wa) return "Persetujuan WhatsApp ibu belum aktif.";
+  if (!/^62\d{8,13}$/.test(ibu.no_wa)) return "Nomor WhatsApp tidak valid.";
+  if (ibu.status_persalinan === "sudah lahir") return "Ibu sudah melahirkan.";
+  return null;
+}
 
 export function handleMock(
   method: string,
@@ -125,7 +163,26 @@ export function handleMock(
 
   if (method === "GET" && path === "/jenis-keluhan") return ok(JENIS_KELUHAN);
 
+  // GET /template-pesan: isi awal pesan kustom (tanpa kalimat penutup)
+  if (method === "GET" && path === "/template-pesan") {
+    return ok(
+      TEMPLATES.map((t) => ({
+        id_template: t.id_template,
+        jenis_pesan: t.jenis_pesan,
+        isi_template: tanpaPenutup(t.isi_template),
+      })),
+    );
+  }
+
   const ibuMilik = (id: number) => db.ibu.find((i) => i.id_ibu === id && i.id_bidan === idBidan);
+
+  // POST /ibu-hamil/{id}/pesan-kustom dan /pesan-kustom/preview
+  const mKustom = path.match(/^\/ibu-hamil\/(\d+)\/pesan-kustom(\/preview)?$/);
+  if (mKustom && method === "POST") {
+    const ibu = ibuMilik(Number(mKustom[1]));
+    if (!ibu) return err(404, "Ibu hamil tidak ditemukan.");
+    return pesanKustom(ibu, body, Boolean(mKustom[2]));
+  }
 
   // GET /ibu-hamil
   if (path === "/ibu-hamil" && method === "GET") {
@@ -245,7 +302,7 @@ export function handleMock(
       majukanStatus();
       const idsJadwal = new Set(db.jadwal.filter((j) => j.id_ibu === id).map((j) => j.id_jadwal));
       const rows = db.notif
-        .filter((n) => idsJadwal.has(n.id_jadwal))
+        .filter((n) => (n.id_jadwal !== null && idsJadwal.has(n.id_jadwal)) || n.id_ibu === id)
         .sort((a, b) => b.waktu_kirim.localeCompare(a.waktu_kirim))
         .map(strip);
       return ok(rows);
@@ -278,6 +335,72 @@ export function handleMock(
   }
 
   return err(404, `Endpoint tidak ditemukan: ${method} ${path}`);
+}
+
+/** Menyusun pesan final. Mengembalikan teks atau respons penolakan (422). */
+function susunKustom(ibu: IbuHamil, teks: unknown): { isi: string } | { res: MockResponse } {
+  const t = tanpaPenutup(String(teks ?? ""));
+  if (!t) return { res: err(422, "Isi pesan tidak boleh kosong.") };
+  if (t.length > MAKS_KUSTOM) return { res: err(422, `Pesan maksimal ${MAKS_KUSTOM} karakter.`) };
+  const kecil = t.toLowerCase();
+  if (RE_TEKANAN.test(t) || KATA_TERLARANG.some((k) => kecil.includes(k))) {
+    return { res: err(422, "Pesan tidak boleh memuat diagnosis atau hasil pemeriksaan.") };
+  }
+  const bidan = db.bidan.find((b) => b.id_bidan === ibu.id_bidan) ?? { nama: "Bidan", no_hp: "-" };
+  return { isi: isiPesan(t + PENUTUP, ibu.nama, bidan) };
+}
+
+function pesanKustom(
+  ibu: IbuHamil,
+  b: Record<string, unknown> | null,
+  hanyaPratinjau: boolean,
+): MockResponse {
+  const disusun = susunKustom(ibu, b?.teks);
+  if ("res" in disusun) return disusun.res;
+  const alasan = alasanTidakBisaKirim(ibu);
+
+  if (hanyaPratinjau) {
+    return ok({ isi_pesan: disusun.isi, dapat_dikirim: alasan === null, alasan });
+  }
+  if (alasan) return err(409, alasan);
+
+  const cooldownMs = Number(process.env.MOCK_KUSTOM_COOLDOWN_MENIT ?? 1) * 60_000;
+  const baruSaja = db.notif.some(
+    (n) =>
+      n.id_ibu === ibu.id_ibu &&
+      n.sumber === "kustom" &&
+      n.status_kirim !== "gagal" &&
+      Date.now() - n.dibuat_ms < cooldownMs,
+  );
+  if (baruSaja) {
+    return err(429, "Pesan kustom ke ibu ini baru saja dikirim. Coba lagi beberapa saat lagi.");
+  }
+
+  const waktu = new Date().toISOString();
+  const n: RiwayatNotifikasi & { dibuat_ms: number; id_ibu?: number } = {
+    id_notifikasi: nextId("notif"),
+    id_jadwal: null,
+    id_template: ID_TEMPLATE_KUSTOM,
+    isi_pesan: disusun.isi,
+    waktu_kirim: waktu,
+    status_kirim: "menunggu",
+    no_wa_tujuan: ibu.no_wa,
+    id_pesan_gateway: null,
+    sumber: "kustom",
+    id_ibu: ibu.id_ibu,
+    dibuat_ms: Date.now(),
+  };
+  db.notif.push(n);
+  return ok(
+    {
+      id_notifikasi: n.id_notifikasi,
+      status_kirim: n.status_kirim,
+      isi_pesan: n.isi_pesan,
+      waktu_kirim: n.waktu_kirim,
+      sumber: "kustom",
+    },
+    201,
+  );
 }
 
 function hentikanJadwal(idIbu: number) {

@@ -1,7 +1,14 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { JadwalPesan, RiwayatNotifikasi, StatusJadwal } from "@/lib/api/types";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type {
+  JadwalPesan,
+  PesanKustomHasil,
+  PreviewKustom,
+  RiwayatNotifikasi,
+  StatusJadwal,
+  TemplatePesanItem,
+} from "@/lib/api/types";
 import { bff } from "@/lib/clientApi";
 
 /**
@@ -41,5 +48,43 @@ export function useUbahJadwalMutation(idIbu: number) {
         body: { status: v.status },
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["jadwal", idIbu] }),
+  });
+}
+
+/** Isi awal pesan kustom: template tanpa kalimat penutup. */
+export function useTemplatePesanQuery() {
+  return useQuery({
+    queryKey: ["template-pesan"],
+    queryFn: () => bff<TemplatePesanItem[]>("/template-pesan"),
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** Pratinjau pesan kustom (placeholder terisi, penutup ditambahkan). Error 422 = pesan ditolak. */
+export function usePreviewKustomQuery(idIbu: number, teks: string) {
+  return useQuery({
+    queryKey: ["preview-kustom", idIbu, teks],
+    queryFn: () =>
+      bff<PreviewKustom>(`/ibu-hamil/${idIbu}/pesan-kustom/preview`, {
+        method: "POST",
+        body: { teks },
+      }),
+    enabled: teks.trim().length > 0,
+    retry: false,
+    staleTime: 0,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Kirim satu pesan kustom ke ibu hamil. Riwayat notifikasi dimuat ulang setelah berhasil. */
+export function useKirimKustomMutation(idIbu: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (teks: string) =>
+      bff<PesanKustomHasil>(`/ibu-hamil/${idIbu}/pesan-kustom`, {
+        method: "POST",
+        body: { teks },
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["notifikasi", idIbu] }),
   });
 }

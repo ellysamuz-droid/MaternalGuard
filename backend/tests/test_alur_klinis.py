@@ -375,8 +375,8 @@ def test_render_template_dan_tidak_ada_placeholder_tersisa(client, auth, skor, w
 
     with sf() as db:
         ts = list(db.scalars(select(TemplatePesan)))
-    assert {t.jenis_pesan for t in ts} == {"pembuka", "kontrol", "istirahat dan pola hidup", "kenali tanda", "tanya kabar"}
-    assert all("{bidan}" in t.isi_template for t in ts)  # tiap template memuat kalimat penutup berhenti menerima pesan
+    assert {t.jenis_pesan for t in ts} == {"pembuka", "kontrol", "istirahat dan pola hidup", "kenali tanda", "tanya kabar", "pesan_kustom"}
+    assert all("{bidan}" in t.isi_template for t in ts if t.jenis_pesan != "pesan_kustom")  # tiap template memuat kalimat penutup berhenti menerima pesan
 
 
 def test_daftar_jenis_keluhan(client, auth):

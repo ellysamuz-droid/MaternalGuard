@@ -303,13 +303,14 @@ class JadwalPatch(BaseModel):
 
 class NotifikasiOut(ORM):
     id_notifikasi: int
-    id_jadwal: int
+    id_jadwal: int | None = None
     id_template: int
     isi_pesan: str
     waktu_kirim: datetime
     status_kirim: Literal["menunggu", "terkirim", "diterima", "gagal"]
     no_wa_tujuan: str
     id_pesan_gateway: str | None
+    sumber: str = "otomatis"
 
 
 class PesanWhatsappOut(BaseModel):
@@ -334,3 +335,27 @@ def proteinuria_positif(dipstik: str, p24: float | None, rasio: float | None) ->
         or (p24 is not None and p24 >= s.protein_24jam_min_g)
         or (rasio is not None and rasio >= s.protein_rasio_min)
     )
+
+
+class PesanKustomIn(BaseModel):
+    teks: str = Field(min_length=1, max_length=500)
+
+
+class TemplatePesanOut(BaseModel):
+    id_template: int
+    jenis_pesan: str
+    isi_template: str
+
+
+class PreviewKustomOut(BaseModel):
+    isi_pesan: str
+    dapat_dikirim: bool
+    alasan: str | None = None
+
+
+class PesanKustomOut(ORM):
+    id_notifikasi: int
+    status_kirim: str
+    isi_pesan: str
+    waktu_kirim: datetime
+    sumber: str

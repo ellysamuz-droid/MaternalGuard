@@ -30,7 +30,7 @@ export interface TemplatePesan {
   kategori_risiko: KategoriRisiko;
 }
 
-const PENUTUP = " Jika tidak ingin menerima pesan ini, beri tahu Bidan {bidan}.";
+export const PENUTUP = " Jika tidak ingin menerima pesan ini, beri tahu Bidan {bidan}.";
 
 // Contoh isi dari Bagian 6.4 dokumen. Template "pembuka" adalah contoh buatan
 // untuk demo dan harus ditinjau bidan/tenaga medis sebelum dipakai sungguhan.
@@ -93,7 +93,7 @@ interface Store {
   pemeriksaan: Pemeriksaan[];
   lab: HasilLab[];
   jadwal: JadwalPesan[];
-  notif: (RiwayatNotifikasi & { dibuat_ms: number })[];
+  notif: (RiwayatNotifikasi & { dibuat_ms: number; id_ibu?: number })[];
   seq: Record<string, number>;
   loginGagal: Record<string, { count: number; sejak: number }>;
 }

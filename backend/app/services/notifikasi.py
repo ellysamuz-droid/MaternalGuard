@@ -13,6 +13,9 @@ from ..models import Bidan, IbuHamil, JadwalPesan, RiwayatNotifikasi, TemplatePe
 from ..whatsapp import SendRequest, WhatsAppError, WhatsAppProvider, get_provider
 from . import jadwal as svc_jadwal
 from .jadwal import sekarang
+from datetime import timedelta
+
+from ..seed import JENIS_KUSTOM, PENUTUP
 
 log = logging.getLogger("maternalguard.notifikasi")
 
@@ -122,6 +125,8 @@ def proses_kirim(sf, id_notifikasi: int, provider: WhatsAppProvider | None = Non
             r = db.get(RiwayatNotifikasi, current)
             if r is None or r.status_kirim != "menunggu" or r.id_pesan_gateway is not None:
                 return
+            if r.id_jadwal is None:  # pesan kustom tidak pernah dikirim ulang oleh worker
+                return
             jadwal = r.jadwal
             ibu = jadwal.ibu
             bidan = db.get(Bidan, ibu.id_bidan)
@@ -224,3 +229,85 @@ def tangani_hasil_skor(
     r = buat_riwayat(db, jadwal, tpl, ibu, bidan)
     db.commit()
     return True, None, jadwal, r.id_notifikasi
+
+
+# ---- Pesan kustom: ditulis bidan, dikirim manual satu kali ----
+SUMBER_KUSTOM = "kustom"
+COOLDOWN_KUSTOM_MENIT = 60  # satu pesan kustom per ibu per jam (cegah klik ganda dan spam)
+KATA_TERLARANG = ("preeklamsia", "preeklampsia", "pre-eklamsia", "eklamsia", "eklampsia", "high risk", "diagnosis")
+RE_TEKANAN = re.compile(r"\b(?:[12]\d{2}|[89]\d)\s*/\s*\d{2,3}\b")  # tekanan darah seperti 140/90 atau 90/60; tanggal 12/05 lolos
+
+
+class PesanKustomDitolak(Exception):
+    """Pesan kustom tidak boleh dikirim. http_status dipakai oleh router."""
+
+    def __init__(self, alasan: str, http_status: int = 409):
+        super().__init__(alasan)
+        self.alasan = alasan
+        self.http_status = http_status
+
+
+def susun_pesan_kustom(ibu: IbuHamil, bidan: Bidan, teks: str) -> str:
+    """Membersihkan teks, menolak diagnosis dan hasil pemeriksaan, mengisi placeholder, lalu menambahkan
+    baris penutup berhenti berlangganan (selalu ada, tidak bisa dihapus bidan)."""
+    t = teks.strip().removesuffix(PENUTUP.strip()).rstrip()  # hindari penutup dobel bila berasal dari template
+    if not t:
+        raise PesanKustomDitolak("Isi pesan tidak boleh kosong.", 422)
+    if RE_TEKANAN.search(t) or any(k in t.lower() for k in KATA_TERLARANG):
+        raise PesanKustomDitolak("Pesan tidak boleh memuat diagnosis atau hasil pemeriksaan.", 422)
+    return render(t + PENUTUP, ibu, bidan)
+
+
+def kirim_kustom(
+    db: Session, ibu: IbuHamil, bidan: Bidan, teks: str, provider: WhatsAppProvider | None = None
+) -> RiwayatNotifikasi:
+    """Mengirim satu pesan kustom (tanpa ulang otomatis) dan mencatatnya. Melakukan commit.
+    Baris dibuat SETELAH pengiriman supaya tidak pernah berstatus 'menunggu' yang bisa diambil proses lain.
+    Bila provider menolak, tetap dicatat berstatus 'gagal'."""
+    alasan = alasan_tidak_bisa_kirim(ibu)
+    if alasan:
+        raise PesanKustomDitolak(alasan, 409)
+    isi = susun_pesan_kustom(ibu, bidan, teks)
+
+    tpl = db.scalar(select(TemplatePesan).where(TemplatePesan.jenis_pesan == JENIS_KUSTOM))
+    if tpl is None:
+        raise PesanKustomDitolak("Template penanda pesan kustom belum ada. Jalankan: python -m app.seed", 503)
+
+    batas = sekarang() - timedelta(minutes=COOLDOWN_KUSTOM_MENIT)
+    baru_saja = db.scalar(
+        select(func.count())
+        .select_from(RiwayatNotifikasi)
+        .where(
+            RiwayatNotifikasi.id_ibu == ibu.id_ibu,
+            RiwayatNotifikasi.sumber == SUMBER_KUSTOM,
+            RiwayatNotifikasi.status_kirim != "gagal",
+            RiwayatNotifikasi.waktu_kirim >= batas,
+        )
+    )
+    if baru_saja:
+        raise PesanKustomDitolak(
+            f"Pesan kustom ke ibu ini sudah dikirim dalam {COOLDOWN_KUSTOM_MENIT} menit terakhir. Coba lagi nanti.", 429
+        )
+
+    provider = provider or get_provider()
+    r = RiwayatNotifikasi(
+        id_jadwal=None,
+        id_ibu=ibu.id_ibu,
+        sumber=SUMBER_KUSTOM,
+        id_template=tpl.id_template,
+        isi_pesan=isi,
+        waktu_kirim=sekarang(),
+        status_kirim="gagal",
+        no_wa_tujuan=ibu.no_wa,
+    )
+    try:
+        hasil = provider.send(SendRequest(to=ibu.no_wa, jenis_pesan=JENIS_KUSTOM, nama_template=None, teks=isi))
+    except WhatsAppError as e:
+        log.warning("Pesan kustom ke ibu %s gagal dikirim: %s", ibu.id_ibu, e)
+    else:
+        r.id_pesan_gateway = hasil.message_id
+        r.status_kirim = getattr(provider, "status_setelah_kirim", None) or "menunggu"
+    db.add(r)
+    db.commit()
+    db.refresh(r)
+    return r

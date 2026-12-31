@@ -9,7 +9,7 @@ export class ClientApiError extends Error {
 
 export async function bff<T>(
   path: string,
-  init?: { method?: "GET" | "PATCH"; body?: unknown },
+  init?: { method?: "GET" | "POST" | "PATCH"; body?: unknown },
 ): Promise<T> {
   const res = await fetch(`/api/bff${path}`, {
     method: init?.method ?? "GET",

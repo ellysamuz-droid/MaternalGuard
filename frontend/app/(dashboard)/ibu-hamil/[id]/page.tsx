@@ -66,7 +66,17 @@ export default async function DetailIbuPage({ params, searchParams }: Props) {
               <LabSection idIbu={ibu.id_ibu} />
             </Suspense>
           ),
-          notifikasi: <NotifikasiPanel idIbu={ibu.id_ibu} />,
+          notifikasi: (
+            <NotifikasiPanel
+              ibu={{
+                id_ibu: ibu.id_ibu,
+                nama: ibu.nama,
+                no_wa: ibu.no_wa,
+                persetujuan_wa: ibu.persetujuan_wa,
+                status_persalinan: ibu.status_persalinan,
+              }}
+            />
+          ),
           jadwal: <JadwalPanel idIbu={ibu.id_ibu} />,
         }}
       />

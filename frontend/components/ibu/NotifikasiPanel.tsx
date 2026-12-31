@@ -1,27 +1,43 @@
 "use client";
 
+import { useState } from "react";
 import { useNotifikasiQuery } from "@/hooks/useIbuQueries";
 import { formatWaktu } from "@/lib/format";
 import { StatusKirimBadge } from "../ui/Badges";
+import PesanKustomForm, { type TujuanPesan } from "./PesanKustomForm";
 
 // FR-10. Client Component karena memakai TanStack Query (polling status webhook).
-export default function NotifikasiPanel({ idIbu }: { idIbu: number }) {
+export default function NotifikasiPanel({ ibu }: { ibu: TujuanPesan }) {
+  const idIbu = ibu.id_ibu;
+  const [tulis, setTulis] = useState(false);
   const { data, isPending, isError, error, refetch, isFetching } = useNotifikasiQuery(idIbu);
 
   return (
     <div className="d-grid gap-3">
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
         <h2 className="h5 mb-0">Riwayat notifikasi WhatsApp</h2>
-        <button
-          type="button"
-          className="btn btn-outline-primary btn-sm"
-          onClick={() => refetch()}
-          disabled={isFetching}
-        >
-          <i className={`bi bi-arrow-clockwise me-1 ${isFetching ? "spin" : ""}`} />
-          Muat ulang
-        </button>
+        <div className="d-flex gap-2">
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => setTulis((v) => !v)}
+            aria-expanded={tulis}
+          >
+            <i className={`bi ${tulis ? "bi-x-lg" : "bi-pencil-square"} me-1`} />
+            {tulis ? "Tutup" : "Pesan kustom"}
+          </button>
+          <button
+            type="button"
+            className="btn btn-outline-primary btn-sm"
+            onClick={() => refetch()}
+            disabled={isFetching}
+          >
+            <i className={`bi bi-arrow-clockwise me-1 ${isFetching ? "spin" : ""}`} />
+            Muat ulang
+          </button>
+        </div>
       </div>
+      {tulis ? <PesanKustomForm ibu={ibu} /> : null}
       <div className="alert mg-alert small mb-0">
         Setiap upaya pengiriman tercatat dan tidak dapat diubah atau dihapus. Status berubah dari{" "}
         <strong>menunggu</strong> menjadi <strong>terkirim</strong>, lalu <strong>diterima</strong>{" "}
@@ -37,8 +53,8 @@ export default function NotifikasiPanel({ idIbu }: { idIbu: number }) {
       ) : data.length === 0 ? (
         <div className="card">
           <div className="card-body text-center text-muted-mg p-5">
-            Belum ada pesan terkirim ke ibu ini. Pesan dikirim otomatis saat kategori high risk dan
-            ibu telah setuju.
+            Belum ada pesan untuk ibu ini. Pesan otomatis dikirim saat kategori high risk dan ibu
+            telah setuju. Anda juga bisa mengirim satu pesan lewat tombol Pesan kustom.
           </div>
         </div>
       ) : (
@@ -51,7 +67,12 @@ export default function NotifikasiPanel({ idIbu }: { idIbu: number }) {
                     <i className="bi bi-clock me-1" />
                     {formatWaktu(n.waktu_kirim)} &middot; ke {n.no_wa_tujuan}
                   </span>
-                  <StatusKirimBadge status={n.status_kirim} />
+                  <span className="d-flex align-items-center gap-2">
+                    {n.sumber === "kustom" ? (
+                      <span className="mg-badge mg-none">Kustom</span>
+                    ) : null}
+                    <StatusKirimBadge status={n.status_kirim} />
+                  </span>
                 </div>
                 <div className="wa-bubble">{n.isi_pesan}</div>
               </div>

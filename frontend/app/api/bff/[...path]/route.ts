@@ -8,6 +8,9 @@ const ALLOW: { method: string; re: RegExp }[] = [
   { method: "GET", re: /^\/ibu-hamil\/\d+\/notifikasi$/ },
   { method: "GET", re: /^\/ibu-hamil\/\d+\/jadwal-pesan$/ },
   { method: "PATCH", re: /^\/jadwal-pesan\/\d+$/ },
+  // Pesan kustom: bidan menulis dan mengirim satu pesan manual.
+  { method: "GET", re: /^\/template-pesan$/ },
+  { method: "POST", re: /^\/ibu-hamil\/\d+\/pesan-kustom(\/preview)?$/ },
 ];
 
 async function handle(request: NextRequest, { params }: { params: { path: string[] } }) {
@@ -17,7 +20,9 @@ async function handle(request: NextRequest, { params }: { params: { path: string
   }
   try {
     const body = request.method === "GET" ? undefined : await request.json();
-    const data = await apiFetch<unknown>(request.method as "GET" | "PATCH", path, { body });
+    const data = await apiFetch<unknown>(request.method as "GET" | "POST" | "PATCH", path, {
+      body,
+    });
     return NextResponse.json(data);
   } catch (e) {
     if (e instanceof ApiError)
@@ -27,4 +32,5 @@ async function handle(request: NextRequest, { params }: { params: { path: string
 }
 
 export const GET = handle;
+export const POST = handle;
 export const PATCH = handle;

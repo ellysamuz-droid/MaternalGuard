@@ -94,13 +94,41 @@ export interface JadwalPesan {
 
 export interface RiwayatNotifikasi {
   id_notifikasi: number;
-  id_jadwal: number;
+  /** null untuk pesan kustom (dikirim manual oleh bidan, tidak punya jadwal). */
+  id_jadwal: number | null;
   id_template: number;
   isi_pesan: string;
   waktu_kirim: string;
   status_kirim: StatusKirim;
   no_wa_tujuan: string;
   id_pesan_gateway: string | null;
+  /** otomatis = lewat jadwal dan template; kustom = ditulis bidan. Kosong dianggap otomatis. */
+  sumber?: SumberPesan;
+}
+
+export type SumberPesan = "otomatis" | "kustom";
+
+/** Isi awal pesan kustom (template tanpa kalimat penutup). GET /template-pesan. */
+export interface TemplatePesanItem {
+  id_template: number;
+  jenis_pesan: string;
+  isi_template: string;
+}
+
+/** POST /ibu-hamil/{id}/pesan-kustom/preview: pesan final tanpa mengirim. */
+export interface PreviewKustom {
+  isi_pesan: string;
+  dapat_dikirim: boolean;
+  alasan: string | null;
+}
+
+/** POST /ibu-hamil/{id}/pesan-kustom. */
+export interface PesanKustomHasil {
+  id_notifikasi: number;
+  status_kirim: StatusKirim;
+  isi_pesan: string;
+  waktu_kirim: string;
+  sumber: SumberPesan;
 }
 
 /** Respons POST /ibu-hamil/{id}/pemeriksaan (FR-05, 07, 08). */

@@ -23,6 +23,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
+from sqlalchemy import CheckConstraint
 
 TZ_DT = DateTime(timezone=True)
 
@@ -179,7 +180,9 @@ class RiwayatNotifikasi(Base):
 
     __tablename__ = "riwayat_notifikasi"
     id_notifikasi: Mapped[int] = mapped_column(primary_key=True)
-    id_jadwal: Mapped[int] = mapped_column(ForeignKey("jadwal_pesan.id_jadwal"), index=True)
+    id_jadwal: Mapped[int | None] = mapped_column(ForeignKey("jadwal_pesan.id_jadwal"), index=True, nullable=True)
+    id_ibu: Mapped[int | None] = mapped_column(ForeignKey("ibu_hamil.id_ibu", name="fk_riwayat_id_ibu"), index=True, nullable=True)
+    sumber: Mapped[str] = mapped_column(String(10), default="otomatis", server_default="otomatis")  # otomatis | kustom
     id_template: Mapped[int] = mapped_column(ForeignKey("template_pesan.id_template"))
     isi_pesan: Mapped[str] = mapped_column(Text)
     waktu_kirim: Mapped[datetime] = mapped_column(TZ_DT, server_default=func.now())
@@ -187,5 +190,9 @@ class RiwayatNotifikasi(Base):
     no_wa_tujuan: Mapped[str] = mapped_column(String(20))
     id_pesan_gateway: Mapped[str | None] = mapped_column(String(120), nullable=True, unique=True)
 
-    jadwal: Mapped[JadwalPesan] = relationship()
+    jadwal: Mapped[JadwalPesan | None] = relationship()
     template: Mapped[TemplatePesan] = relationship()
+
+    __table_args__ = (
+        CheckConstraint("id_jadwal IS NOT NULL OR id_ibu IS NOT NULL", name="ck_riwayat_punya_tautan"),
+    )

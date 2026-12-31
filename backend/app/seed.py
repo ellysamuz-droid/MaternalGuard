@@ -10,6 +10,8 @@ from .models import JenisKeluhan, TemplatePesan
 
 PENUTUP = " Jika tidak ingin menerima pesan ini, beri tahu Bidan {bidan}."
 
+JENIS_KUSTOM = "pesan_kustom"  # penanda pesan kustom, BUKAN bagian rotasi otomatis
+
 KELUHAN = [
     ("Sakit kepala yang tidak hilang", True),
     ("Pandangan kabur", True),
@@ -44,6 +46,10 @@ def jalankan() -> tuple[int, int]:
             if jenis not in ada_t:
                 db.add(TemplatePesan(jenis_pesan=jenis, isi_template=isi, kategori_risiko="high risk"))
                 baru_t += 1
+        if JENIS_KUSTOM not in ada_t:
+            # kategori "kustom" membuatnya tidak ikut terpilih oleh template_berikutnya (yang hanya memilih "high risk")
+            db.add(TemplatePesan(jenis_pesan=JENIS_KUSTOM, isi_template="(pesan kustom dari bidan)", kategori_risiko="kustom"))
+            baru_t += 1
         db.commit()
     return baru_k, baru_t
 
