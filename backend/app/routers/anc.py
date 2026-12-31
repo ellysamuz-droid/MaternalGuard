@@ -94,7 +94,12 @@ def baca(id_ibu: int, db: Session = Depends(get_db), bidan: Bidan = Depends(get_
 @router.post("/catatan-anc", status_code=201)
 def tambah(id_ibu: int, body: CatatanIn, db: Session = Depends(get_db), bidan: Bidan = Depends(get_current_bidan)):
     ibu_milik(db, id_ibu, bidan)
-    return _simpan(db, CatatanAnc, id_ibu, body)
+    hasil = _simpan(db, CatatanAnc, id_ibu, body)
+    # label di dashboard dan kartu nama mengikuti pemeriksaan terbaru
+    ibu = ibu_milik(db, id_ibu, bidan)
+    ibu.status_risiko = "high risk" if hasil["status"] == aturan.BERISIKO else "low risk"
+    db.commit()
+    return hasil
 
 
 @router.post("/tes-urine", status_code=201)

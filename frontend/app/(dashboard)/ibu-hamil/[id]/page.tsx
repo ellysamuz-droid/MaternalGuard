@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import CatatanAncPanel from "@/components/ibu/CatatanAncPanel";
 import DataDiri from "@/components/ibu/DataDiri";
 import DetailTabs from "@/components/ibu/DetailTabs";
 import JadwalPanel from "@/components/ibu/JadwalPanel";
@@ -39,10 +40,6 @@ export default async function DetailIbuPage({ params, searchParams }: Props) {
       <PatientBanner ibu={ibu} />
       {boleh ? (
         <div className="d-flex flex-wrap gap-2 mb-3">
-          <Link href={`/ibu-hamil/${ibu.id_ibu}/pemeriksaan/baru`} className="btn btn-primary">
-            <i className="bi bi-clipboard2-plus me-2" />
-            Catat pemeriksaan
-          </Link>
           <Link
             href={`/ibu-hamil/${ibu.id_ibu}/hasil-lab/baru`}
             className="btn btn-outline-primary"
@@ -57,9 +54,15 @@ export default async function DetailIbuPage({ params, searchParams }: Props) {
         panels={{
           data: <DataDiri ibu={ibu} />,
           pemeriksaan: (
-            <Suspense fallback={<Muat />}>
-              <PemeriksaanSection idIbu={ibu.id_ibu} boleh={boleh} />
-            </Suspense>
+            <>
+              <CatatanAncPanel idIbu={ibu.id_ibu} boleh={boleh} />
+              <details className="mt-4">
+                <summary>Pemeriksaan lama</summary>
+                <Suspense fallback={<Muat />}>
+                  <PemeriksaanSection idIbu={ibu.id_ibu} boleh={false} />
+                </Suspense>
+              </details>
+            </>
           ),
           lab: (
             <Suspense fallback={<Muat />}>

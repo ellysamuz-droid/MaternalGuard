@@ -11,6 +11,9 @@ const ALLOW: { method: string; re: RegExp }[] = [
   // Pesan kustom: bidan menulis dan mengirim satu pesan manual.
   { method: "GET", re: /^\/template-pesan$/ },
   { method: "POST", re: /^\/ibu-hamil\/\d+\/pesan-kustom(\/preview)?$/ },
+  // Catatan pemeriksaan buku KIA dan tes urine.
+  { method: "GET", re: /^\/ibu-hamil\/\d+\/catatan-anc$/ },
+  { method: "POST", re: /^\/ibu-hamil\/\d+\/(catatan-anc|tes-urine)$/ },
 ];
 
 async function handle(request: NextRequest, { params }: { params: { path: string[] } }) {

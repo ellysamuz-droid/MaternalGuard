@@ -17,5 +17,7 @@ def test_status_naik_turun_dan_urine(client, auth):
     assert not u["perlu_tes_urine"]
     r = kirim("catatan-anc", **{**ISI, "tanggal": "2026-12-01", "sistolik": 160, "diastolik": 100})
     assert r["status"] == "berisiko" and r["catatan"][0]["segera_rujuk"] and r["perlu_tes_urine"]
+    assert client.get(url, headers=auth).json()["status_risiko"] == "high risk"
     r = kirim("catatan-anc", **{**ISI, "tanggal": "2026-12-15"})
+    assert client.get(url, headers=auth).json()["status_risiko"] == "low risk"
     assert r["status"] == "normal" and len(r["catatan"]) == 3
